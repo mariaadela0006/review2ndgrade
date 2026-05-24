@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REVIEW - Team A vs Team B</title>
+    <style>
+        :root {
+            --primary: #d81b60;
+            --secondary: #880e4f;
+            --teama: #1976d2;
+            --teamb: #e91e63;
+            --accent: #fff176;
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+        * { box-sizing: border-box; user-select: none; font-family: 'Arial Black', 'Segoe UI', Tahoma, sans-serif; }
+        body, html { margin: 0; padding: 0; height: 100vh; width: 100vw; overflow: hidden; background-color: #fce4ec; }
+        
+        .view { display: none; width: 100%; height: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; position: relative; }
+        .active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        #home-page { background-image: url('home_pg.png'); background-color: #f8bbd0; }
+        .hero-container { background: var(--glass); padding: 3rem; border-radius: 60px; text-align: center; border: 10px solid var(--primary); box-shadow: 0 20px 50px rgba(0,0,0,0.3); max-width: 90%; }
+        h1.title { font-size: 8rem; margin: 0; color: var(--primary); text-shadow: 6px 6px 0px #fff; line-height: 1; }
+        .subtitle { font-size: 4rem; color: var(--secondary); margin: 2rem 0; font-weight: bold; }
+        .btn-start { padding: 2rem 6rem; font-size: 4rem; background: var(--primary); color: white; border: none; border-radius: 100px; cursor: pointer; box-shadow: 0 15px 0px var(--secondary); font-weight: bold; transition: transform 0.2s; }
+        .btn-start:active { transform: translateY(5px); box-shadow: 0 10px 0px var(--secondary); }
+        
+        #game-page { background-image: url('battle.png'); background-color: #fff5f8; display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+        #game-page.active { display: flex; }
+        .game-header { height: 12%; width: 100%; background: var(--glass); display: flex; justify-content: space-between; align-items: center; padding: 0 40px; border-bottom: 6px solid var(--primary); }
+        .turn-indicator { font-size: 3.5rem; font-weight: 900; }
+        .btn-tool { padding: 10px 25px; font-size: 2rem; font-weight: bold; border-radius: 20px; border: 4px solid var(--secondary); background: white; cursor: pointer; margin-left: 15px; }
+        
+        .race-track { height: 38%; width: 100%; background: rgba(255, 255, 255, 0.4); display: flex; flex-direction: column; justify-content: space-evenly; padding: 20px; position: relative; border-bottom: 4px solid #ddd; }
+        .finish-line { position: absolute; right: 8%; top: 5%; bottom: 5%; width: 50px; background-color: #fff; background-image: linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000), linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000); background-size: 25px 25px; border-left: 6px solid gold; z-index: 1; opacity: 0.9; }
+        .lane { height: 45%; width: 100%; background: rgba(255, 255, 255, 0.5); border-radius: 20px; position: relative; display: flex; align-items: center; border: 4px dashed rgba(255,255,255,0.7); }
+        .lane-label { position: absolute; left: 20px; top: -15px; color: white; padding: 5px 30px; border-radius: 20px; font-size: 2rem; z-index: 30; box-shadow: 0 5px 0 rgba(0,0,0,0.2); font-weight: 900; }
+        .character { height: 200%; position: absolute; left: 2%; transition: left 0.8s ease-in-out; z-index: 25; filter: drop-shadow(8px 8px 10px rgba(0,0,0,0.4)); top: 50%; transform: translateY(-50%); object-fit: contain; }
+        .team-info { position: absolute; right: 40px; font-weight: 900; font-size: 3rem; color: #333; z-index: 10; }
+        
+        .choice-container { height: 50%; width: 100%; background: white; padding: 15px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; border-top: 10px solid var(--primary); align-content: center; }
+        .choice-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 15px; border: 6px solid var(--primary); border-radius: 30px; background: #fffafa; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 0 var(--secondary); }
+        .choice-btn span { font-size: 5rem; color: var(--primary); font-weight: 900; }
+        .choice-btn:active { transform: translateY(4px); box-shadow: 0 4px 0 var(--secondary); }
+        .choice-btn:disabled { opacity: 0.2; filter: grayscale(1); cursor: not-allowed; box-shadow: none; transform: none; background: #e0e0e0; border-color: #9e9e9e; }
+        .choice-btn:disabled span { color: #757575; }
+        
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; text-align: center; }
+        .popup-content { background: white; padding: 3rem; border-radius: 60px; border: 20px solid var(--primary); width: 70%; max-height: 85vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .popup-title { font-size: 5rem; color: var(--primary); margin-bottom: 1rem; text-transform: uppercase; }
+        .popup-msg { font-size: 8rem; font-weight: 900; }
+        @keyframes roll { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .rolling { animation: roll 0.6s linear infinite; }
+
+        .btn-option { font-size: 2.2rem; padding: 25px 15px; border-radius: 25px; height: auto; min-height: 100px; white-space: normal; line-height: 1.2; width: 100%; margin: 0; transition: transform 0.1s; }
+        .btn-option:active { transform: scale(0.97); }
+    </style>
+</head>
+<body>
+    <div id="home-page" class="view active">
+        <div class="hero-container">
+            <h1 class="title">REVIEW</h1>
+            <div class="subtitle">TEAM A vs TEAM B</div>
+            <button class="btn-start" onclick="startGame()">START</button>
+        </div>
+    </div>
+    
+    <div id="game-page" class="view">
+        <div class="game-header">
+            <div class="turn-indicator" id="turn-display">TEAM A's Turn</div>
+            <div>
+                <button class="btn-tool" onclick="showRandomizer()">🥁 Student</button>
+                <button class="btn-tool" onclick="toggleFullScreen()">Full Screen</button>
+            </div>
+        </div>
+        <div class="race-track">
+            <div class="finish-line"></div>
+            <div class="lane">
+                <span class="lane-label" style="background: var(--teama);">TEAM A</span>
+                <img src="team1.png" class="character" id="char-0" onerror="this.src='https://placehold.co/300x300/1976D2/FFFFFF?text=TEAM+A'">
+                <div class="team-info">SCORE: <span id="score-0">0</span></div>
+            </div>
+            <div class="lane">
+                <span class="lane-label" style="background: var(--teamb);">TEAM B</span>
+                <img src="team2.png" class="character" id="char-1" onerror="this.src='https://placehold.co/300x300/E91E63/FFFFFF?text=TEAM+B'">
+                <div class="team-info">SCORE: <span id="score-1">0</span></div>
+            </div>
+        </div>
+        <div class="choice-container" id="choices-box"></div>
+    </div>
+
+    <!-- Question Quiz Modal Overlay -->
+    <div id="question-overlay" class="overlay">
+        <div class="popup-content" style="max-width: 700px; padding: 2.5rem;">
+            <div id="quest-num-title" class="popup-title" style="font-size: 3.5rem;">QUESTION 1</div>
+            <div style="margin: 20px 0; display: flex; justify-content: center; width: 100%;">
+                <img id="quest-img" src="" style="max-height: 250px; max-width: 100%; border-radius: 20px; border: 5px solid var(--primary); object-fit: contain;">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%;">
+                <button id="opt-1" class="btn-tool btn-option"></button>
+                <button id="opt-2" class="btn-tool btn-option"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Picker Overlay -->
+    <div id="randomizer-overlay" class="overlay">
+        <div class="popup-content">
+            <div id="rand-title" class="popup-title">STUDENT NUMBER</div>
+            <div id="drum-icon" class="rolling" style="font-size: 150px; margin: 20px auto;">🥁</div>
+            <div id="rand-num" class="popup-msg" style="display:none; margin-bottom: 20px;">0</div>
+            
+            <div id="rand-controls" style="display:none; display: flex; justify-content: center; gap: 20px; width: 100%;">
+                <button class="btn-tool" id="btn-check" onclick="confirmStudent(true)" style="background: #4caf50; color: white; border-color: #388e3c; font-size: 3.5rem; padding: 15px 40px; border-radius: 20px; margin: 0;">✓</button>
+                <button class="btn-tool" id="btn-cross" onclick="confirmStudent(false)" style="background: #f44336; color: white; border-color: #d32f2f; font-size: 3.5rem; padding: 15px 40px; border-radius: 20px; margin: 0;">✕</button>
+                <button class="btn-tool" id="btn-reroll" onclick="showRandomizer()" style="background: #2196f3; color: white; border-color: #1976d2; font-size: 2.5rem; padding: 15px 30px; border-radius: 20px; margin: 0;">Reroll</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Standard Results Overlay -->
+    <div id="result-overlay" class="overlay" onclick="handlePopupClick()">
+        <div class="popup-content">
+            <div id="res-title" class="popup-title">POINTS</div>
+            <div id="res-msg" class="popup-msg">+2</div>
+        </div>
+    </div>
+
+    <script>
+        const config = {
+            maxSteps: 10,
+            teams: ["TEAM A", "TEAM B"],
+            // Setup pre-defined robust picture questions with fallbacks to remain reliable
+            questionsPool: [
+                { text: "Good idea.", img: "goodidea.png", fallbackText: "Good Idea", wrong: "Good morning." },
+                { text: "Good job.", img: "goodjob.png", fallbackText: "Good Job", wrong: "Which one?" },
+                { text: "This one.", img: "thisone.png", fallbackText: "This One", wrong: "Come in, please." },
+                { text: "Which one?", img: "whichone.png", fallbackText: "Which One?", wrong: "This one." },
+                { text: "Good afternoon.", img: "afternoon.png", fallbackText: "Good Afternoon", wrong: "Good morning." },
+                { text: "Good morning.", img: "morning.png", fallbackText: "Good Morning", wrong: "Good afternoon." },
+                { text: "Come in, please.", img: "comein.png", fallbackText: "Come In", wrong: "Good idea." }
+            ]
+        };
+
+        let gameState = { 
+            currentTeamIndex: 0, 
+            teamData: [{ steps: 0, score: 0 }, { steps: 0, score: 0 }], 
+            disabledChoices: [], // Tracks clicked number indices (0 to 9)
+            numberQuestions: [], // Maps indexes 0-9 to a specific randomized question
+            isMoving: false,
+            pendingMove: 0,
+            winnerTeamIndex: null,
+            isResultStep: true, // True if showing point rolls, False if moving characters
+            isWrongAnswerStep: false, // Flag when incorrect option was picked
+            availableStudents: Array.from({length: 30}, (_, i) => i + 1), // Numbers 1 to 30
+            currentRolledStudent: null
+        };
+
+        // Helper function to shuffle array items
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Randomly assign pool of 7 questions to 10 numbers (with repetition)
+        function assignQuestionsToNumbers() {
+            let pool = [...config.questionsPool];
+            shuffleArray(pool);
+            let extra = [];
+            for (let i = 0; i < 3; i++) {
+                extra.push(config.questionsPool[Math.floor(Math.random() * config.questionsPool.length)]);
+            }
+            const finalTen = [...pool, ...extra];
+            gameState.numberQuestions = shuffleArray(finalTen);
+        }
+
+        function startGame() {
+            document.getElementById('home-page').classList.remove('active');
+            document.getElementById('game-page').classList.add('active');
+            assignQuestionsToNumbers();
+            updateUI();
+        }
+
+        function updateUI() {
+            gameState.teamData.forEach((data, i) => {
+                document.getElementById(`score-${i}`).innerText = data.score;
+                document.getElementById(`char-${i}`).style.left = `${2 + (data.steps / config.maxSteps) * 78}%`;
+            });
+            const container = document.getElementById('choices-box');
+            container.innerHTML = '';
+            
+            // Generate numbers 1–10
+            for (let i = 0; i < 10; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.disabled = gameState.disabledChoices.includes(i) || gameState.isMoving;
+                btn.innerHTML = `<span>${i + 1}</span>`;
+                btn.onclick = () => openQuestion(i);
+                container.appendChild(btn);
+            }
+            document.getElementById('turn-display').innerText = `${config.teams[gameState.currentTeamIndex]}'s Turn`;
+        }
+
+        // Opens the specific picture quiz popup when clicking a number
+        function openQuestion(numberIndex) {
+            if (gameState.isMoving) return;
+            const q = gameState.numberQuestions[numberIndex];
+            gameState.currentActiveQuestionIndex = numberIndex; 
+
+            document.getElementById('quest-num-title').innerText = `QUESTION ${numberIndex + 1}`;
+            
+            const imgEl = document.getElementById('quest-img');
+            imgEl.src = q.img;
+            // Setup customized fallback placeholder containing text matching the question
+            imgEl.onerror = function() {
+                this.src = `https://placehold.co/400x300/F8BBD0/D81B60?text=${encodeURIComponent(q.fallbackText)}`;
+            };
+
+            const correctText = q.text;
+            const wrongText = q.wrong;
+            const options = [correctText, wrongText];
+            shuffleArray(options);
+
+            const opt1 = document.getElementById('opt-1');
+            const opt2 = document.getElementById('opt-2');
+
+            opt1.innerText = options[0];
+            opt2.innerText = options[1];
+
+            opt1.onclick = () => submitAnswer(options[0], correctText);
+            opt2.onclick = () => submitAnswer(options[1], correctText);
+
+            document.getElementById('question-overlay').style.display = 'flex';
+        }
+
+        function submitAnswer(selected, correct) {
+            document.getElementById('question-overlay').style.display = 'none';
+            
+            // Grey out the clicked number
+            gameState.disabledChoices.push(gameState.currentActiveQuestionIndex);
+            
+            if (selected === correct) {
+                // Correct! Trigger standard race roll
+                gameState.isMoving = true;
+                const moves = [-2, -1, 1, 1, 2, 3];
+                const move = moves[Math.floor(Math.random() * moves.length)];
+                gameState.pendingMove = move;
+                gameState.isResultStep = true;
+                gameState.isWrongAnswerStep = false;
+                
+                const overlay = document.getElementById('result-overlay');
+                document.getElementById('res-title').innerText = "CORRECT!";
+                document.getElementById('res-msg').innerText = move > 0 ? `+${move}` : `${move}`;
+                overlay.style.display = 'flex';
+            } else {
+                // Wrong! Trigger physical step back by 3 steps on the track
+                gameState.isMoving = true;
+                gameState.pendingMove = -3;
+                gameState.isResultStep = true;
+                gameState.isWrongAnswerStep = false;
+                
+                const overlay = document.getElementById('result-overlay');
+                document.getElementById('res-title').innerText = "WRONG!";
+                document.getElementById('res-msg').innerText = "-3";
+                overlay.style.display = 'flex';
+            }
+
+            // If all numbers are finished, reset so they can be chosen again
+            if (gameState.disabledChoices.length >= 10) {
+                gameState.disabledChoices = [];
+                assignQuestionsToNumbers();
+            }
+            updateUI();
+        }
+
+        async function handlePopupClick() {
+            if (gameState.isWrongAnswerStep) {
+                // Wrap up Wrong Answer state and switch turn immediately
+                document.getElementById('result-overlay').style.display = 'none';
+                gameState.isWrongAnswerStep = false;
+                gameState.currentTeamIndex = (gameState.currentTeamIndex + 1) % 2;
+                gameState.isMoving = false;
+                updateUI();
+                return;
+            }
+
+            if (gameState.isResultStep) {
+                document.getElementById('result-overlay').style.display = 'none';
+                gameState.isResultStep = false;
+                
+                let move = gameState.pendingMove;
+                let stepDir = move > 0 ? 1 : -1;
+                let stepsToMove = Math.abs(move);
+
+                for (let i = 0; i < stepsToMove; i++) {
+                    let nextStep = gameState.teamData[gameState.currentTeamIndex].steps + stepDir;
+                    if (nextStep < 0) nextStep = 0;
+                    gameState.teamData[gameState.currentTeamIndex].steps = nextStep;
+                    updateUI();
+                    await new Promise(resolve => setTimeout(resolve, 600));
+                }
+
+                if (gameState.teamData[gameState.currentTeamIndex].steps >= config.maxSteps) {
+                    gameState.winnerTeamIndex = gameState.currentTeamIndex;
+                    gameState.teamData[gameState.winnerTeamIndex].score++; // Gains exactly 1 point
+                    
+                    const overlay = document.getElementById('result-overlay');
+                    document.getElementById('res-title').innerText = "WINNER!";
+                    document.getElementById('res-msg').innerText = config.teams[gameState.winnerTeamIndex];
+                    overlay.style.display = 'flex';
+                } else {
+                    gameState.currentTeamIndex = (gameState.currentTeamIndex + 1) % 2;
+                    gameState.isMoving = false;
+                    updateUI();
+                }
+            } else if (gameState.winnerTeamIndex !== null) {
+                // Restart the race track when someone wins
+                gameState.teamData.forEach(t => t.steps = 0);
+                gameState.winnerTeamIndex = null;
+                document.getElementById('result-overlay').style.display = 'none';
+                gameState.isMoving = false;
+                updateUI();
+            }
+        }
+
+        function showRandomizer() {
+            // Reset the available student numbers if the pool becomes empty
+            if (gameState.availableStudents.length === 0) {
+                gameState.availableStudents = Array.from({length: 30}, (_, i) => i + 1);
+            }
+            
+            const overlay = document.getElementById('randomizer-overlay');
+            const drum = document.getElementById('drum-icon');
+            const num = document.getElementById('rand-num');
+            const controls = document.getElementById('rand-controls');
+            
+            overlay.style.display = 'flex';
+            drum.style.display = 'block';
+            num.style.display = 'none';
+            controls.style.display = 'none';
+            
+            setTimeout(() => {
+                drum.style.display = 'none';
+                
+                // Spin and get a random student from the remaining pool
+                const randIndex = Math.floor(Math.random() * gameState.availableStudents.length);
+                const chosen = gameState.availableStudents[randIndex];
+                gameState.currentRolledStudent = chosen;
+                
+                num.innerText = chosen;
+                num.style.display = 'block';
+                controls.style.display = 'flex';
+            }, 1200);
+        }
+
+        function confirmStudent(played) {
+            if (played) {
+                // Remove student number from pool so they aren't called again
+                gameState.availableStudents = gameState.availableStudents.filter(s => s !== gameState.currentRolledStudent);
+            }
+            // If cross (played = false), we keep the student available in pool
+            closeRandomizer();
+        }
+
+        function closeRandomizer() { 
+            document.getElementById('randomizer-overlay').style.display = 'none'; 
+        }
+        
+        function toggleFullScreen() { 
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
